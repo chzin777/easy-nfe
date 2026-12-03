@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/contratos",
       "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/cobrancas",
+      "schedule": "0 12 * * *"
     }
   ]
 }

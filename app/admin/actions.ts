@@ -1,13 +1,10 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { exigirAdmin, exigirAdminMaster } from "@/lib/admin";
 import { hashSenha, lerSessaoCompleta } from "@/lib/auth";
 import { codigoMunicipio } from "@/lib/nfe/municipios";
-import { enviarEmail, htmlCobranca } from "@/lib/email";
-import { baseUrlServidor } from "@/lib/base-url";
-import { logoBase64, LOGO_CID } from "@/lib/logo-email";
+import { enviarCobrancaFatura } from "@/lib/cobranca";
 import { precoComDesconto } from "@/lib/assinatura";
 import { registrarCustoFatura } from "@/lib/taxas";
 import {
@@ -876,82 +873,6 @@ export async function gerarFaturas(userId: string): Promise<Resultado> {
     return { ok: true };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : String(e) };
-  }
-}
-
-// Envia o e-mail de cobrança de uma fatura ao assinante e GRAVA o status do envio
-// na própria fatura (emailStatus/emailEm/emailErro) p/ o badge no admin. Garante um
-// tokenPublico p/ o link de pagamento (/pagar/[token]). `reenvio` diferencia o rótulo
-// ENVIADO (1º envio, ao gerar) de REENVIADO (botão reenviar). Não lança: registra a
-// falha na fatura e devolve o erro. Usado por gerarFaturas (auto) e reenviarEmailFatura.
-async function enviarCobrancaFatura(faturaId: string, reenvio: boolean): Promise<Resultado> {
-  const fatura = await prisma.fatura.findUnique({
-    where: { id: faturaId },
-    include: { user: { select: { nome: true, email: true } } },
-  });
-  if (!fatura) return { ok: false, erro: "Fatura não encontrada." };
-  if (fatura.status === "PAGA" || fatura.status === "CANCELADA") {
-    return { ok: false, erro: "Fatura já paga/cancelada — não há cobrança a enviar." };
-  }
-  const para = fatura.user.email?.trim();
-  if (!para) return { ok: false, erro: "O assinante não tem e-mail cadastrado." };
-
-  try {
-    // Garante token público p/ o link de pagamento.
-    let token = fatura.tokenPublico;
-    if (!token) {
-      token = randomUUID().replace(/-/g, "");
-      await prisma.fatura.update({ where: { id: fatura.id }, data: { tokenPublico: token } });
-    }
-
-    const pagarUrl = `${await baseUrlServidor()}/pagar/${token}`;
-    const logo = await logoBase64().catch(() => null);
-
-    // Quando a fatura já tem boleto no Asaas, o PDF vai anexado — o assinante
-    // recebe o boleto pronto, sem depender de abrir o link.
-    let boleto: { filename: string; content: string } | null = null;
-    if (fatura.bankSlipUrl) {
-      const { baixarBoletoPdf } = await import("@/lib/asaas");
-      boleto = await baixarBoletoPdf(fatura.bankSlipUrl)
-        .then((pdf) => ({ filename: `boleto-${fatura.competencia}.pdf`, content: pdf.toString("base64") }))
-        .catch(() => null); // sem o PDF a cobrança segue com o link de pagamento
-    }
-
-    const html = htmlCobranca({
-      nome: fatura.user.nome ?? para,
-      plano: fatura.planoNome,
-      valor: Number(fatura.valor),
-      vencimento: fatura.vencimento,
-      pagarUrl,
-      atrasada: fatura.status === "ATRASADA",
-      logoCid: logo ? LOGO_CID : undefined,
-      comBoletoAnexo: !!boleto,
-    });
-    const anexos = [
-      ...(logo ? [{ filename: "easy-nfe.png", content: logo, contentId: LOGO_CID }] : []),
-      ...(boleto ? [boleto] : []),
-    ];
-    await enviarEmail({
-      para,
-      assunto: fatura.status === "ATRASADA"
-        ? "Sua mensalidade Easy-NFe está em atraso"
-        : "Sua mensalidade Easy-NFe está a vencer",
-      html,
-      anexos: anexos.length ? anexos : undefined,
-    });
-    await prisma.fatura.update({
-      where: { id: fatura.id },
-      data: { emailStatus: reenvio ? "REENVIADO" : "ENVIADO", emailEm: new Date(), emailErro: null },
-    });
-    return { ok: true, id: para };
-  } catch (e) {
-    let msg = e instanceof Error ? e.message : String(e);
-    if (/RESEND_API_KEY/.test(msg)) msg = "Envio de e-mail não configurado no servidor.";
-    await prisma.fatura.update({
-      where: { id: fatura.id },
-      data: { emailStatus: "FALHA", emailEm: new Date(), emailErro: msg.slice(0, 300) },
-    }).catch(() => {});
-    return { ok: false, erro: msg };
   }
 }
 

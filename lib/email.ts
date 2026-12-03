@@ -155,35 +155,53 @@ export function htmlCobranca(vars: {
   vencimento: Date;
   pagarUrl: string;
   atrasada: boolean;
+  venceHoje?: boolean;
   logoCid?: string;
   comBoletoAnexo?: boolean; // avisa que o PDF do boleto vai anexado
 }): string {
-  const venc = vars.vencimento.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
-  const selo = vars.atrasada
-    ? `<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#fdecec;color:#dc2626;font-size:12px;font-weight:700">Pagamento em atraso</span>`
-    : `<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#efeaff;color:#5227ff;font-size:12px;font-weight:700">Mensalidade a vencer</span>`;
+  // Vencimento é gravado como data à meia-noite UTC: formata em UTC p/ não
+  // voltar um dia no fuso de Brasília.
+  const venc = vars.vencimento.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
+  const [seloFundo, seloCor, seloTexto, destaque] = vars.atrasada
+    ? ["#fdecec", "#dc2626", "Pagamento em atraso", "#dc2626"]
+    : vars.venceHoje
+      ? ["#fff4e5", "#d97706", "Vence hoje", "#5227ff"]
+      : ["#efeaff", "#5227ff", "Mensalidade a vencer", "#5227ff"];
+  const texto = vars.atrasada
+    ? "Identificamos que a mensalidade do seu plano Easy-NFe está em aberto. Para manter a emissão de notas ativa, regularize o pagamento abaixo."
+    : vars.venceHoje
+      ? "Sua mensalidade do Easy-NFe <strong>vence hoje</strong>. Pague por Pix ou boleto para manter a emissão de notas liberada sem interrupção."
+      : "Sua mensalidade do Easy-NFe está próxima do vencimento. Garanta a continuidade da emissão de notas pagando de forma rápida por Pix ou boleto.";
+  const preheader = vars.atrasada
+    ? "Sua mensalidade Easy-NFe está em atraso"
+    : vars.venceHoje
+      ? "Sua mensalidade Easy-NFe vence hoje"
+      : "Sua mensalidade Easy-NFe está a vencer";
   const corpo = `
-    ${selo}
-    <h1 style="margin:16px 0 8px;font-size:22px;color:#161b26">Olá, ${escapar(vars.nome.split(" ")[0] || vars.nome)}!</h1>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td>
+      <span style="display:inline-block;padding:5px 14px;border-radius:999px;background:${seloFundo};color:${seloCor};font-size:12px;font-weight:700">${seloTexto}</span>
+    </td></tr></table>
+    <h1 style="margin:4px 0 8px;font-size:22px;color:#161b26">Olá, ${escapar(vars.nome.split(" ")[0] || vars.nome)}!</h1>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#344054">
-      ${vars.atrasada
-        ? "Identificamos que a mensalidade do seu plano Easy-NFe está em aberto. Para manter a emissão de notas ativa, regularize o pagamento abaixo."
-        : "Sua mensalidade do Easy-NFe está próxima do vencimento. Garanta a continuidade da emissão de notas pagando de forma rápida por Pix ou boleto."}
+      ${texto}
     </p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eceaf6;border-radius:12px;overflow:hidden;margin:0 0 20px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eceaf6;border-radius:12px;overflow:hidden;margin:0 0 22px">
+      <tr><td style="padding:14px 18px;background:#faf9ff;border-bottom:1px solid #eceaf6">
+        <span style="font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:#98a2b3;font-weight:700">Resumo da cobrança</span>
+      </td></tr>
       ${linhaInfo("Plano", escapar(vars.plano))}
-      ${linhaInfo("Valor", `<strong style="color:#5227ff;font-size:16px">${fmtBRL(vars.valor)}</strong>`)}
-      ${linhaInfo("Vencimento", venc, true)}
+      ${linhaInfo("Valor", `<strong style="color:${destaque};font-size:16px">${fmtBRL(vars.valor)}</strong>`)}
+      ${linhaInfo("Vencimento", vars.venceHoje ? `<strong style="color:#d97706">Hoje, ${venc}</strong>` : venc, true)}
     </table>
     ${botao(vars.pagarUrl, "Pagar agora")}
     ${vars.comBoletoAnexo
-      ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#98a2b3">📎 O boleto em PDF está anexado a este e-mail.</p>`
+      ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#98a2b3">O boleto em PDF está anexado a este e-mail.</p>`
       : ""}
     <p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#98a2b3">
       Se você já efetuou o pagamento, desconsidere este e-mail. Dúvidas? É só responder esta mensagem.
     </p>`;
   return emailShell({
-    preheader: vars.atrasada ? "Sua mensalidade Easy-NFe está em atraso" : "Sua mensalidade Easy-NFe está a vencer",
+    preheader,
     corpo,
     logoCid: vars.logoCid,
   });
