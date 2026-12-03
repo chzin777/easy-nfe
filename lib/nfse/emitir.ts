@@ -23,6 +23,15 @@ function explicarE0039(erro: string, municipio: string | null): string {
   return `${onde} o emissor nacional da NFS-e: a prefeitura mantém sistema próprio e só envia as notas ao ambiente nacional. Enquanto isso valer, a nota de serviço precisa ser emitida no site da prefeitura.`;
 }
 
+// E0116 com a IM indo na DPS = a prefeitura registrou no cadastro nacional
+// (CNC) uma inscrição diferente da que está aqui. O texto da SEFIN diz que a
+// IM "deve ser informada", o que confunde quem já preencheu o campo.
+function explicarE0116(erro: string, im: string | null, municipio: string | null): string {
+  if (!/\bE0116\b/.test(erro) || !im) return erro;
+  const pref = municipio ? `a prefeitura de ${municipio}` : "a prefeitura";
+  return `A inscrição municipal ${im} foi enviada, mas não é a que ${pref} registrou para este CNPJ no cadastro nacional da NFS-e. Entre no Emissor Nacional (nfse.gov.br/EmissorNacional) com o certificado da empresa e confira a inscrição que aparece no cadastro; use exatamente esse número em Configurações. Se lá também estiver ${im}, a prefeitura precisa corrigir o cadastro dela no CNC. (E0116)`;
+}
+
 function certDaEmpresa(certData: string | null): { pfxBase64: string; senha: string } {
   if (!certData) {
     throw new Error("Certificado não configurado. Envie o A1 em Configurações › Certificado.");
@@ -144,7 +153,10 @@ export async function emitirParaEmpresa(
       ambiente,
       serie,
       numero,
-      emitidaEm: agora,
+      // dhEmi com 1 min de folga: o relógio do servidor costuma estar alguns
+      // segundos à frente da SEFIN, e aí a DPS cai em E0008 ("data de emissão
+      // posterior ao processamento").
+      emitidaEm: new Date(agora.getTime() - 60_000),
       competencia,
       cMunTomador,
       cLocPrestacao: localPrestacao,
@@ -157,7 +169,11 @@ export async function emitirParaEmpresa(
         where: { id: registro.id },
         data: { status: "REJEITADA", xMotivo: r.erro, cStat: r.status ? String(r.status) : null, xmlDps: r.xmlDps },
       });
-      return { ok: false, erro: explicarE0039(r.erro, empresa.municipio), id: registro.id };
+      return {
+        ok: false,
+        erro: explicarE0116(explicarE0039(r.erro, empresa.municipio), empresa.inscricaoMunicipal, empresa.municipio),
+        id: registro.id,
+      };
     }
 
     const aplicado = valoresAplicados(r.xmlNfse);
