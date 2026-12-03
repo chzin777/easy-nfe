@@ -46,7 +46,17 @@ export async function emitirNfse(dados: DadosDPS, cert: Certificado): Promise<Re
   // DPS. Não há como saber isso antes de tentar, então reenvia sem a IM.
   if (!r.ok && dados.prestador.im && pedeDpsSemIM(r.erro)) {
     const semIM = { ...dados, prestador: { ...dados.prestador, im: "" } };
-    return transmitir(semIM, cert);
+    const r2 = await transmitir(semIM, cert);
+    // E0116 sem a IM depois de recusada com ela = o município exige IM, mas
+    // não a que está cadastrada aqui. O erro da segunda tentativa ("a IM deve
+    // ser informada") esconde o problema real, então explica o que conferir.
+    if (!r2.ok && /\bE0116\b/.test(r2.erro)) {
+      return {
+        ...r,
+        erro: `A prefeitura não reconheceu a inscrição municipal ${dados.prestador.im} para este CNPJ. Ela precisa ser exatamente a que o município registrou no cadastro nacional da NFS-e (CNC), sem pontos e sem zeros ou dígitos a mais. Confira o número com a prefeitura e corrija em Configurações. (Retorno da SEFIN: ${r.erro})`,
+      };
+    }
+    return r2;
   }
   return r;
 }
