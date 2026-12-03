@@ -28,8 +28,8 @@ function explicarE0039(erro: string, municipio: string | null): string {
 // IM "deve ser informada", o que confunde quem já preencheu o campo.
 function explicarE0116(erro: string, im: string | null, municipio: string | null): string {
   if (!/\bE0116\b/.test(erro) || !im) return erro;
-  const pref = municipio ? `a prefeitura de ${municipio}` : "a prefeitura";
-  return `A inscrição municipal ${im} foi enviada, mas não é a que ${pref} registrou para este CNPJ no cadastro nacional da NFS-e. Entre no Emissor Nacional (nfse.gov.br/EmissorNacional) com o certificado da empresa e confira a inscrição que aparece no cadastro; use exatamente esse número em Configurações. Se lá também estiver ${im}, a prefeitura precisa corrigir o cadastro dela no CNC. (E0116)`;
+  const pref = municipio ? `A prefeitura de ${municipio}` : "A prefeitura";
+  return `${pref} ainda não liberou esta empresa para emitir nota de serviço pelo sistema nacional com a inscrição municipal ${im}. Isso só se resolve na prefeitura: ligue para o setor de ISS e peça para conferirem a inscrição municipal desta empresa no Cadastro Nacional da NFS-e (CNC). Se lá estiver outro número, coloque esse número em Configurações e emita de novo.`;
 }
 
 function certDaEmpresa(certData: string | null): { pfxBase64: string; senha: string } {

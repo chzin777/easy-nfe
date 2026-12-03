@@ -53,7 +53,8 @@ export async function emitirNfse(dados: DadosDPS, cert: Certificado): Promise<Re
     if (!r2.ok && /\bE0116\b/.test(r2.erro)) {
       return {
         ...r,
-        erro: `A prefeitura não reconheceu a inscrição municipal ${dados.prestador.im} para este CNPJ. Ela precisa ser exatamente a que o município registrou no cadastro nacional da NFS-e (CNC), sem pontos e sem zeros ou dígitos a mais. Confira o número com a prefeitura e corrija em Configurações. (Retorno da SEFIN: ${r.erro})`,
+        // Mantém o código E0116 no texto para o emitir.ts trocar pela explicação.
+        erro: `E0116 ${r.erro}`,
       };
     }
     return r2;
