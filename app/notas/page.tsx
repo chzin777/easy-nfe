@@ -201,15 +201,26 @@ export default function NotasEmitidasPage() {
   }, [notas, notasServico]);
 
   const filtradas = useMemo(() => {
-    const q = busca.trim().toLowerCase();
+    // Sem acento e sem caixa: "forma" acha "FORMA & ROUPAS", "joao" acha "João".
+    const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const q = norm(busca.trim());
+    // O DANFE mostra o número como "000.000.123" e a chave em blocos com
+    // espaço; quem copia de lá precisa achar a nota do mesmo jeito.
+    const digitos = q.replace(/\D/g, "");
+    const soNumero = digitos !== "" && /^[\d\s.\-/]+$/.test(q);
+    const numeroBusca = digitos.replace(/^0+/, "");
     return linhas.filter((l) => {
       if (origem !== "todas" && l.origem !== origem) return false;
       if (filtroStatus && l.status !== filtroStatus) return false;
       // O tipo é só das notas de produto; escolher um deixa serviço de fora.
       if (filtroTipo && (l.origem !== "produto" || l.produto?.tipoNota !== filtroTipo)) return false;
-      if (q && !l.nome.toLowerCase().includes(q) && !String(l.numero).includes(q) && !l.sub.toLowerCase().includes(q))
-        return false;
-      return true;
+      if (!q) return true;
+      if (norm(l.nome).includes(q) || norm(l.sub).includes(q) || String(l.numero).includes(q)) return true;
+      if (soNumero) {
+        if (numeroBusca !== "" && String(l.numero).includes(numeroBusca)) return true;
+        if (digitos.length >= 6 && l.sub.replace(/\D/g, "").includes(digitos)) return true;
+      }
+      return false;
     });
   }, [linhas, origem, busca, filtroStatus, filtroTipo]);
 
