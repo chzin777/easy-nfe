@@ -58,6 +58,8 @@ type Linha = {
   numero: number;
   nome: string;
   sub: string;
+  // CPF/CNPJ do cliente, só dígitos — entra na busca.
+  documento: string;
   tipoLabel: string;
   emitidaEm: string;
   valor: number;
@@ -177,6 +179,7 @@ export default function NotasEmitidasPage() {
       numero: n.numero,
       nome: n.clienteNome,
       sub: n.chaveAcesso,
+      documento: (n.cliente?.documento ?? "").replace(/\D/g, ""),
       tipoLabel: rotuloTipoCurto(n.tipoNota),
       emitidaEm: n.emitidaEm,
       valor: n.valorTotal,
@@ -190,6 +193,7 @@ export default function NotasEmitidasPage() {
       numero: s.numero,
       nome: s.clienteNome,
       sub: s.chaveAcesso || s.descricaoServico,
+      documento: (s.clienteDocumento ?? "").replace(/\D/g, ""),
       tipoLabel: "NFS-e",
       emitidaEm: s.emitidaEm,
       valor: s.valorServico,
@@ -218,6 +222,8 @@ export default function NotasEmitidasPage() {
       if (norm(l.nome).includes(q) || norm(l.sub).includes(q) || String(l.numero).includes(q)) return true;
       if (soNumero) {
         if (numeroBusca !== "" && String(l.numero).includes(numeroBusca)) return true;
+        // CPF/CNPJ do cliente, com ou sem pontuação (a partir de 5 dígitos, para não misturar com a busca pelo nº).
+        if (digitos.length >= 5 && l.documento.includes(digitos)) return true;
         if (digitos.length >= 6 && l.sub.replace(/\D/g, "").includes(digitos)) return true;
       }
       return false;
@@ -460,7 +466,7 @@ export default function NotasEmitidasPage() {
         </div>
         <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] p-4 sm:grid-cols-[1fr_200px_200px]">
           <Input
-            placeholder="Buscar por nº, cliente ou chave…"
+            placeholder="Buscar por nº, cliente, CPF/CNPJ ou chave…"
             value={busca}
             onChange={(e) => { setBusca(e.target.value); setPagina(1); }}
           />
