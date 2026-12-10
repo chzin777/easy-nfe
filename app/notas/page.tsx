@@ -373,7 +373,9 @@ export default function NotasEmitidasPage() {
       render: (l) => (
         <div className="min-w-0">
           <p className="truncate font-medium">{l.nome}</p>
-          <p className="truncate font-mono text-[11px] text-[var(--muted)]">{l.sub}</p>
+          <p className="truncate font-mono text-[11px] text-[var(--muted)]">
+            {l.documento ? formatCpfCnpj(l.documento) : "Sem CPF/CNPJ"}
+          </p>
         </div>
       ),
     },
